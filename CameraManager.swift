@@ -18,6 +18,7 @@ final class CameraManager: NSObject, ObservableObject {
     @Published var capturedImage: UIImage?
     @Published var isRecording = false
     @Published var didSavedVideo = false
+    @Published var capturedVideoURL: URL?
     
     let session = AVCaptureSession()
     let videoOutput = AVCaptureVideoDataOutput()
@@ -184,6 +185,8 @@ final class CameraManager: NSObject, ObservableObject {
     
     func startRecording() {
         
+        capturedVideoURL = nil
+        
         let outputURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
             .appendingPathExtension("mov")
@@ -197,6 +200,8 @@ final class CameraManager: NSObject, ObservableObject {
             isRecording = true
             
         } catch {
+            
+            print("Recording start failed:", error.localizedDescription)
         
         }
     }
@@ -206,8 +211,9 @@ final class CameraManager: NSObject, ObservableObject {
         videoRecorder.finish { [weak self] url in
             
             guard let self else { return }
-            
             guard let url else { return }
+            
+            self.capturedVideoURL = url
             
             UISaveVideoAtPathToSavedPhotosAlbum(
                 url.path,
@@ -215,13 +221,9 @@ final class CameraManager: NSObject, ObservableObject {
                 nil,
                 nil
             )
-            
-            DispatchQueue.main.async {
                 
-                self.isRecording = false
-                self.didSavedVideo = true
-                
-            }
+            self.isRecording = false
+            self.didSavedVideo = true
 
         }
         

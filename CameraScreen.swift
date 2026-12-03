@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import AVKit
 
 struct CameraScreen: View {
     
@@ -22,6 +23,8 @@ struct CameraScreen: View {
     @State private var showVideoSavedMessage = false
     
     @State private var showPostUpload = false
+    
+    @State private var videoPlayer: AVPlayer?
     
     var body: some View {
         
@@ -58,18 +61,39 @@ struct CameraScreen: View {
                 cameraManager.didSavedVideo = false
             }
         }
+        .onChange(of: cameraManager.capturedVideoURL) { _, url in
+            
+            if let url {
+                let player = AVPlayer(url: url)
+                videoPlayer = player
+                
+                print("Video URL:", url)  // ログ用
+                print("Player status:", player.status.rawValue)  // ログ用
+                
+            } else {
+                videoPlayer = nil
+            }
+        }
         .sheet(isPresented: $showPostUpload) {
             
-            if cameraManager.capturedOriginalImage != nil {
+            if let videoURL = cameraManager.capturedVideoURL {
                 
                 PostUploadView(
-                    initialImage: cameraManager.capturedOriginalImage,
+                    initialVideoURL: videoURL,
+                    userName: profileViewModel.user?.displayName ?? "",
+                    isFromCamera: true
+                )
+                
+            } else if let image = cameraManager.capturedOriginalImage {
+                
+                PostUploadView(
+                    initialImage: image,
                     initialFilter: selectedFilter,
                     initialIntensity: intensity,
                     userName: profileViewModel.user?.displayName ?? "",
                     isFromCamera: true
                 )
-            }
+            } 
         }
         .task {
             await profileViewModel.loadOrCreateUser()
@@ -143,7 +167,36 @@ struct CameraScreen: View {
         
         VStack(spacing: 12) {
             
-            if let image = cameraManager.capturedImage {
+            // 動画プレビュー
+            if let videoPlayer {
+                VideoPlayer(player: videoPlayer)
+                    .overlay {
+                        Button {
+                            videoPlayer.play()
+                        } label: {
+                            Image(systemName: "play.circle.fill")
+                                .font(.system(size: 50))
+                                .foregroundStyle(.white)
+                                .shadow(radius: 5)
+                        }
+                    }
+                    .frame(width: 112.5, height: 200)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                
+                Button {
+                    showPostUpload = true
+                } label: {
+                    Text("投稿")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 10)
+                        .background(.blue)
+                        .clipShape(Capsule())
+                }
+            
+            // 写真プレビュー
+            } else if let image = cameraManager.capturedImage {
                 
                 Image(uiImage: image)
                     .resizable()

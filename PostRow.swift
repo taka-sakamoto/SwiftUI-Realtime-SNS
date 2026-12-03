@@ -8,6 +8,7 @@
 import SwiftUI
 import FirebaseAuth
 import Kingfisher
+import AVKit
 
 struct PostRow: View {
     let post: Post
@@ -58,14 +59,26 @@ struct PostRow: View {
             
             ZStack {
                 
-                PostImageView(
-                    post: post,
-                    namespace: namespace,
-                    isSource: isSource,
-                    contentMode: .fit,
-                    size: nil,
-                    useMatchedGeometry: true
-                )
+                if post.mediaType == "video",
+                   let videoUrl = post.videoUrl,
+                   let url = URL(string: videoUrl) {
+                    
+                    VideoPlayer(player: AVPlayer(url: url))
+                        .frame(maxWidth: .infinity)
+                        .aspectRatio(9 / 16, contentMode: .fit)
+                        .background(Color.black)
+                    
+                } else {
+                    
+                    PostImageView(
+                        post: post,
+                        namespace: namespace,
+                        isSource: isSource,
+                        contentMode: .fit,
+                        size: nil,
+                        useMatchedGeometry: true
+                    )
+                }
                 
                 // 中央ハート❤️
                 if showBigHeart {

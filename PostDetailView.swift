@@ -10,6 +10,7 @@ import UIKit
 import SwiftUI
 import Kingfisher
 import FirebaseAuth
+import AVKit
 
 struct PostDetailView: View {
     
@@ -159,17 +160,30 @@ struct PostDetailView: View {
     
     private var imageSection: some View {
         GeometryReader { geometry in
-            PostImageView(
-                post: post,
-                namespace: namespace,
-                isSource: false,
-                contentMode: .fit,
-                size: CGSize(
-                    width: geometry.size.width,
-                    height: geometry.size.width
-                ),
-                useMatchedGeometry: false
-            )
+            
+            if post.mediaType == "video",
+               let videoUrl = currentPost.videoUrl,
+               let url = URL(string: videoUrl) {
+                
+                VideoPlayer(player: AVPlayer(url: url))
+                    .frame(
+                        width: geometry.size.width,
+                        height: geometry.size.width
+                    )
+            } else {
+                
+                PostImageView(
+                    post: post,
+                    namespace: namespace,
+                    isSource: false,
+                    contentMode: .fit,
+                    size: CGSize(
+                        width: geometry.size.width,
+                        height: geometry.size.width
+                    ),
+                    useMatchedGeometry: false
+                )
+            }
         }
         .aspectRatio(1, contentMode: .fit)
     }

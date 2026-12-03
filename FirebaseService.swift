@@ -64,6 +64,51 @@ class FirebaseService {
         }
     }
     
+    func uploadVideo(
+        url: URL,
+        uid: String,
+        name: String,
+        caption: String
+    ) {
+        let path = "videos/\(uid)/\(UUID().uuidString).mov"
+        let ref = storage.reference().child(path)
+        
+        let metadata = StorageMetadata()
+        metadata.contentType = "video/quicktime"
+        
+        ref.putFile(from: url, metadata: metadata) { _, error in
+            if let error {
+                print("Video upload failed:", error.localizedDescription)
+                return
+            }
+            
+            ref.downloadURL { url, error in
+                guard let videoUrl = url else {
+                    print("Video URL error:", error?.localizedDescription ?? "Unknown error")
+                    return
+                }
+                
+                let postData: [String: Any] = [
+                    "videoUrl": videoUrl.absoluteString,
+                    "videoPath": path,
+                    "mediaType": "video",
+                    "userId": uid,
+                    "userName": name,
+                    "caption": caption,
+                    "createdAt": FieldValue.serverTimestamp(),
+                    "likedBy": [],
+                    "commentCount": 0
+                ]
+                
+                self.db.collection("posts").addDocument(data: postData) { error in
+                    if let error {
+                        print("Video post save failed:", error.localizedDescription)
+                    }
+                }
+            }
+        }
+    }
+    
     func fetchPosts(completion: @escaping ([Post]) -> Void) {
         Firestore.firestore().collection("posts")
             .order(by: "createdAt", descending: true)
@@ -80,6 +125,9 @@ class FirebaseService {
                     return Post(
                         id: doc.documentID,
                         imageUrl: data["imageUrl"] as? String ?? "",
+                        videoUrl: data["videoUrl"] as? String,
+                        videoPath: data["videoPath"] as? String,
+                        mediaType: data["mediaType"] as? String ?? "image",
                         userId: data["userId"] as? String ?? "",
                         userName: data["userName"] as? String ?? "Unknown",
                         imagePath: data["imagePath"] as? String ?? "",
@@ -98,6 +146,32 @@ class FirebaseService {
     }
     
     func deletePost(post: Post) {
+        
+        // Storageの削除
+        let storagePath = post.mediaType == "video"
+            ? post.videoPath
+            : post.imagePath
+        
+        if let path = storagePath, !path.isEmpty {
+            let ref = Storage.storage().reference(withPath: path)
+            
+            ref.delete { error in
+                if let error {
+                    print("Storage delete failed:", error.localizedDescription)
+                }
+            }
+        }
+        
+        // Firestoreの投稿データ削除
+        db.collection("posts")
+            .document(post.id)
+            .delete { error in
+                if let error {
+                    print("Post delete failed:", error.localizedDescription)
+                }
+            }
+        
+        /*
         db.collection("posts").document(post.id).delete()
         
         Firestore.firestore()
@@ -110,6 +184,7 @@ class FirebaseService {
         // Storage削除(pathベース)
         let ref = Storage.storage().reference(withPath: post.imagePath)
         ref.delete { _ in }
+        */
         
     }
     

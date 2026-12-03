@@ -8,6 +8,7 @@
 import SwiftUI
 import Kingfisher
 import FirebaseAuth
+import AVKit
 
 struct ProfileView: View {
     
@@ -200,9 +201,7 @@ struct ProfileView: View {
                                     }
                                 }
                                 .id(post.id)
-                                
                             }
-                        
                         }
                     } else {
                         

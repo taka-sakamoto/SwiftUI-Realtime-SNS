@@ -7,11 +7,14 @@
 
 import SwiftUI
 import Kingfisher
+import AVFoundation
+import UIKit
 
 struct PostImageView: View {
     
     // MARK: - Properties
     
+    @State private var videoThumbnail: UIImage?
     let post: Post
     let namespace: Namespace.ID
     let isSource: Bool
@@ -22,27 +25,75 @@ struct PostImageView: View {
     // MARK: - Body
     
     var body: some View {
-    
-        KFImage(URL(string: post.imageUrl))
-            .placeholder {
-                ProgressView()
+        
+        Group {
+            if post.mediaType == "video" {
+                
+                if let videoThumbnail {
+                    Image(uiImage: videoThumbnail)
+                        .resizable()
+                        .aspectRatio(contentMode: contentMode)
+                } else {
+                    ZStack {
+                        Color.black
+                        ProgressView()
+                            .tint(.white)
+                    }
+                }
+                
+            } else {
+                
+                KFImage(URL(string: post.imageUrl))
+                    .placeholder {
+                        ProgressView()
+                    }
+                    .cancelOnDisappear(true)
+                    .resizable()
+                    .aspectRatio(contentMode: contentMode)
             }
-            .cancelOnDisappear(true)
-            .resizable()
-            .aspectRatio(contentMode: contentMode)
-            .frame(
-                width: size?.width,
-                height: size?.height
+        }
+        .frame(
+            width: size?.width,
+            height: size?.height
+        )
+        .modifier(
+            MatchedGeometryModifier(
+                postID: post.id,
+                namespace: namespace,
+                isSource: isSource,
+                enabled: useMatchedGeometry
             )
-            .modifier(
-                MatchedGeometryModifier(
-                    postID: post.id,
-                    namespace: namespace,
-                    isSource: isSource,
-                    enabled: useMatchedGeometry
-                )
+        )
+        .clipped()
+        .task(id: post.videoUrl) {
+            await loadVideoThumbnail()
+        }
+    }
+    
+    private func loadVideoThumbnail() async {
+        
+        guard post.mediaType == "video",
+              let videoUrl = post.videoUrl,
+              let url = URL(string: videoUrl) else {
+            return
+        }
+        
+        let asset = AVURLAsset(url: url)
+        let generator = AVAssetImageGenerator(asset: asset)
+        
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 600, height: 600)
+        
+        do {
+            let (cgImage, _) = try await generator.image(
+                at: CMTime(seconds: 0.1, preferredTimescale: 600)
             )
-            .clipped()
+            
+            videoThumbnail = UIImage(cgImage: cgImage)
+            
+        } catch {
+            print("Video thumbnail error:", error.localizedDescription)
+        }
     }
     
     private struct MatchedGeometryModifier: ViewModifier {
@@ -75,6 +126,9 @@ struct PostImageView: View {
     let post = Post(
         id: "preview",
         imageUrl: "",
+        videoUrl: nil,
+        videoPath: nil,
+        mediaType: "image",
         userId: "",
         userName: "Preview",
         imagePath: "",

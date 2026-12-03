@@ -113,6 +113,9 @@ final class ProfileViewModel: ObservableObject {
                     return Post(
                         id: doc.documentID,
                         imageUrl: data["imageUrl"] as? String ?? "",
+                        videoUrl: data["videoUrl"] as? String,
+                        videoPath: data["videoPath"] as? String,
+                        mediaType: data["mediaType"] as? String ?? "image",
                         userId: data["userId"] as? String ?? "",
                         userName: data["userName"] as? String ?? "Unknown",
                         imagePath: data["imagePath"] as? String ?? "",
